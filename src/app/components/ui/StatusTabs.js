@@ -28,7 +28,7 @@ export default function StatusTabs({ value, onChange, counts = {}, className = '
                             {tab.dot && <span className={`w-1.5 h-1.5 rounded-full ${tab.dot}`} />}
                             {tab.label}
                             {count != null && (
-                                <span className={`text-xs tabular-nums ${active ? 'text-slate-500 dark:text-slate-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                                <span className={`text-xs tabular-nums ${active ? 'text-slate-500 dark:text-slate-400' : 'text-slate-500 dark:text-slate-400'}`}>
                                     {count}
                                 </span>
                             )}

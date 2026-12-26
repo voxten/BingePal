@@ -9,6 +9,12 @@ export const PROGRESS_OPTIONS = [
     { value: 'completed', label: 'Finished' },
 ];
 
+// Show status from TVMaze. "Returning" = a new season is announced but doesn't count yet.
+export const SHOW_OPTIONS = [
+    { value: 'returning', label: 'Returning' },
+    { value: 'ended', label: 'Ended' },
+];
+
 export const SORT_OPTIONS = [
     { value: 'title', label: 'Title' },
     { value: 'rating', label: 'Rating' },
@@ -24,6 +30,7 @@ export const EMPTY_FILTERS = {
     query: '',
     status: '',
     progress: '',
+    show: '', // '' | 'returning' | 'ended'
     rating: null, // null | { min, max } | 'unrated'
     seasons: EMPTY_RANGE,
     episodes: EMPTY_RANGE,
@@ -95,6 +102,9 @@ function matches(s, f, { skipStatus = false } = {}) {
         if (f.progress === 'completed' && p < 1) return false;
     }
 
+    if (f.show === 'returning' && !s.nextSeason) return false;
+    if (f.show === 'ended' && s.showStatus !== 'Ended') return false;
+
     if (f.rating === 'unrated' && ratingOf(s) !== 0) return false;
     if (f.rating && f.rating !== 'unrated' && (ratingOf(s) < f.rating.min || ratingOf(s) > f.rating.max)) return false;
 
@@ -105,7 +115,7 @@ function matches(s, f, { skipStatus = false } = {}) {
 
 /**
  * Search, status tabs, panel filters and sorting for a list of the user's series.
- * Status and search have their own controls; "panel filters" are progress, rating, seasons, episodes.
+ * Status and search have their own controls; "panel filters" are progress, show status, rating, seasons, episodes.
  */
 export default function useSeriesFilters(series = [], initial = {}) {
     const [filters, setFilters] = useState({ ...EMPTY_FILTERS, ...initial.filters });
@@ -149,6 +159,9 @@ export default function useSeriesFilters(series = [], initial = {}) {
     const chips = [];
     if (filters.progress) {
         chips.push({ key: 'progress', label: PROGRESS_OPTIONS.find((o) => o.value === filters.progress)?.label, clear: () => set('progress', '') });
+    }
+    if (filters.show) {
+        chips.push({ key: 'show', label: SHOW_OPTIONS.find((o) => o.value === filters.show)?.label, clear: () => set('show', '') });
     }
     if (filters.rating) {
         chips.push({ key: 'rating', label: `Rating ${formatRating(filters.rating)}`, clear: () => set('rating', null) });

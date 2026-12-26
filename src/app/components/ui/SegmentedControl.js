@@ -34,6 +34,7 @@ export default function SegmentedControl({
                         aria-checked={isActive}
                         disabled={disabled}
                         title={opt.title}
+                        aria-label={opt.ariaLabel || (opt.label ? undefined : opt.title)}
                         onClick={() => onChange && onChange(opt.value)}
                         className={`${fullWidth ? 'flex-1' : ''} inline-flex items-center justify-center font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60 ${s.item} ${
                             isActive

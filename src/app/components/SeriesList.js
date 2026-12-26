@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import { collection, query, where, deleteDoc, doc, updateDoc, setDoc, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import EditSeriesModal from './EditSeriesModal';
-import EpisodesModal from './EpisodesModal';
-import RecentlyWatched from './RecentlyWatched';
+import ContinueWatching from './ContinueWatching';
 import { recordWatchedEpisode } from '../services/recentWatchedService';
 import { migrateUserSeries } from '../services/seriesMigrationService';
 import { needsEpisodeCheck, refreshEpisodeCount } from '../services/seriesCatalogService';
@@ -15,7 +15,6 @@ import {
     FiShare2,
     FiCheck,
     FiCompass,
-    FiShuffle,
     FiLayers,
     FiAlertTriangle
 } from 'react-icons/fi';
@@ -24,29 +23,57 @@ import { useAuth } from '../context/AuthContext';
 import SearchInput from './ui/SearchInput';
 import LayoutSwitcher from './ui/LayoutSwitcher';
 import SeriesCard from './series/SeriesCard';
+import SeriesPosterCard from './series/SeriesPosterCard';
+import SeriesPanel from './series/SeriesPanel';
+import SeriesListRow, { SeriesListContainer } from './series/SeriesListRow';
 import SeriesFilterDrawer from './series/SeriesFilterDrawer';
 import SyncMissingBanner from './series/SyncMissingBanner';
 import MigrationBanner from './series/MigrationBanner';
 import ActiveFiltersBar from './series/filters/ActiveFiltersBar';
-import Button from './ui/Button';
+import Button, { IconButton } from './ui/Button';
 import EmptyState from './ui/EmptyState';
 import AlertBanner from './ui/AlertBanner';
 import ConfirmDialog from './ui/ConfirmDialog';
 import SortMenu from './ui/SortMenu';
 import StatusTabs from './ui/StatusTabs';
+import { STATUS_CONFIG } from './ui/StatusBadge';
+import { PAGE_PADDING } from './layout/AppShell';
+import useMediaQuery from '../hooks/useMediaQuery';
+import useWatchHistory from '../hooks/useWatchHistory';
+import { nextPosition } from '../services/episodeRules';
 import useSeriesFilters, { SORT_OPTIONS } from '../hooks/useSeriesFilters';
 
+// Poster / Wide / List; the choice is remembered in this browser
+const LAYOUTS = ['vertical', 'wide', 'list'];
+const LAYOUT_STORAGE_KEY = 'bingepal:collection-layout';
+const PANEL_CLOSED_KEY = 'bingepal:panel-closed';
+
 // readOnly: show the collection without any editing controls, even to its
-// owner (used on the public profile page)
+// owner (used on the public profile page). Otherwise this is the whole My Collection
+// page: it brings its own padding and the episode panel on the right.
 export default function SeriesList({ userId, readOnly = false }) {
     const { user } = useAuth();
     const [editingSeries, setEditingSeries] = useState(null);
-    const [trackingSeries, setTrackingSeries] = useState(null);
     const [pendingDelete, setPendingDelete] = useState(null);
     const [openStatusMenuId, setOpenStatusMenuId] = useState(null);
     const [copied, setCopied] = useState(false);
     const [highlightedSeriesId, setHighlightedSeriesId] = useState(null);
     const [cardLayout, setCardLayout] = useState('vertical');
+
+    // Read after mount so the server render and the first client render match
+    useEffect(() => {
+        try {
+            const saved = localStorage.getItem(LAYOUT_STORAGE_KEY);
+            if (LAYOUTS.includes(saved)) setCardLayout(saved);
+        } catch { /* storage blocked: keep the default */ }
+    }, []);
+
+    const changeLayout = (value) => {
+        setCardLayout(value);
+        try {
+            localStorage.setItem(LAYOUT_STORAGE_KEY, value);
+        } catch { /* storage blocked: the choice lasts until reload */ }
+    };
 
     const [isSyncing, setIsSyncing] = useState(false);
     const [syncStatus, setSyncStatus] = useState('');
@@ -131,7 +158,11 @@ export default function SeriesList({ userId, readOnly = false }) {
                     streamingService: cData.streamingService || uData.streamingService || '',
                     episodesCheckedAt: Number(cData.episodesCheckedAt ?? uData.episodesCheckedAt) || 0,
                     showStatus: cData.showStatus || uData.showStatus || '',
+                    countRule: Number(cData.countRule ?? uData.countRule) || 0,
+                    seasonEpisodes: cData.seasonEpisodes || uData.seasonEpisodes || [],
+                    nextSeason: (cData.countRule ? cData.nextSeason : uData.nextSeason) || null,
                     reopenedForTotal: Number(uData.reopenedForTotal) || 0,
+                    lastWatchedAt: Number(uData.lastWatchedAt) || 0,
                     userId: uData.userId,
                     data: function() { return this; }
                 };
@@ -157,7 +188,11 @@ export default function SeriesList({ userId, readOnly = false }) {
                     watchedEpisodesList: Array.isArray(data.watchedEpisodesList) ? data.watchedEpisodesList : [],
                     episodesCheckedAt: Number(data.episodesCheckedAt) || 0,
                     showStatus: data.showStatus || '',
+                    countRule: Number(data.countRule) || 0,
+                    seasonEpisodes: data.seasonEpisodes || [],
+                    nextSeason: data.nextSeason || null,
                     reopenedForTotal: Number(data.reopenedForTotal) || 0,
+                    lastWatchedAt: Number(data.lastWatchedAt) || 0,
                     userId: data.userId,
                     // Pre-migration doc stored straight in 'series'
                     isLegacy: true,
@@ -207,12 +242,30 @@ export default function SeriesList({ userId, readOnly = false }) {
     // A finished series gets new episodes -> move it back to "watching".
     // reopenedForTotal makes this happen once per episode-count change, so a manual
     // "completed" set afterwards sticks until the next new episodes.
+    // Announced episodes and a new season with fewer than 2 aired episodes don't count
+    // (see countEpisodes), so they never reopen a series.
     const reopenedRef = useRef(new Set());
     useEffect(() => {
         if (!isOwner || loading) return;
         allSeries.forEach(s => {
             const total = s.totalEpisodes;
-            if (s.status !== 'completed' || total <= 0) return;
+            if (total <= 0) return;
+
+            // Undo an automatic reopen that was caused by episodes which no longer count.
+            // Only series the app itself reopened for a bigger total are touched.
+            if (s.status === 'watching' && s.reopenedForTotal > total && s.watchedEpisodes >= total) {
+                const undoKey = `${s.userSeriesId}_undo_${total}`;
+                if (reopenedRef.current.has(undoKey)) return;
+                reopenedRef.current.add(undoKey);
+
+                const undo = { status: 'completed', reopenedForTotal: 0 };
+                updateDoc(doc(db, 'userSeries', s.userSeriesId), undo)
+                    .catch(() => updateDoc(doc(db, 'series', s.userSeriesId), undo))
+                    .catch(e => console.error('Failed to restore completed status:', e));
+                return;
+            }
+
+            if (s.status !== 'completed') return;
             if (s.watchedEpisodes <= 0 || s.watchedEpisodes >= total) return;
             if (s.reopenedForTotal === total) return;
 
@@ -286,8 +339,73 @@ export default function SeriesList({ userId, readOnly = false }) {
     };
 
     // Search, status tabs, panel filters and sorting
-    const filterState = useSeriesFilters(allSeries);
+    // On My Collection the status lives in the address (/?status=…), shared with the sidebar
+    const router = useRouter();
+    const statusParam = useSearchParams().get('status') || '';
+    const urlStatus = !readOnly && STATUS_CONFIG[statusParam] ? statusParam : '';
+    const filterState = useSeriesFilters(allSeries, { filters: { status: urlStatus } });
     const { filters, set: setFilter, results: processedSeries } = filterState;
+
+    useEffect(() => {
+        if (!readOnly) setFilter('status', urlStatus);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [urlStatus, readOnly]);
+
+    const changeStatusFilter = (value) => {
+        if (readOnly) setFilter('status', value);
+        else router.push(value ? `/?status=${value}` : '/', { scroll: false });
+    };
+
+    const resetFilters = () => {
+        filterState.resetAll();
+        if (!readOnly && urlStatus) router.push('/', { scroll: false });
+    };
+
+    // Episode panel. On wide screens it's a column that starts with the last watched series;
+    // on smaller ones it opens over the page when a series is clicked.
+    const docked = useMediaQuery('(min-width: 1280px)');
+    const { recent, loaded: historyLoaded } = useWatchHistory(isOwner ? userId : null, allSeries);
+    const [openId, setOpenId] = useState(null);
+    const [firstId, setFirstId] = useState(null);
+    const [panelClosed, setPanelClosed] = useState(false);
+
+    useEffect(() => {
+        try {
+            setPanelClosed(localStorage.getItem(PANEL_CLOSED_KEY) === '1');
+        } catch { /* storage blocked: start open */ }
+    }, []);
+
+    // Picked once, so marking an episode of another series doesn't switch the panel
+    useEffect(() => {
+        if (firstId || loading || !historyLoaded || allSeries.length === 0) return;
+        const pick = recent.find((e) => nextPosition(e.series))?.series
+            || allSeries.find((s) => s.status === 'watching')
+            || recent[0]?.series
+            || allSeries[0];
+        setFirstId(pick.id);
+    }, [firstId, loading, historyLoaded, allSeries, recent]);
+
+    const rememberPanel = (closed) => {
+        setPanelClosed(closed);
+        try {
+            localStorage.setItem(PANEL_CLOSED_KEY, closed ? '1' : '0');
+        } catch { /* storage blocked: the choice lasts until reload */ }
+    };
+
+    const openPanel = (id) => {
+        setOpenId(id);
+        if (docked) rememberPanel(false);
+    };
+
+    const closePanel = () => {
+        setOpenId(null);
+        if (docked) rememberPanel(true);
+    };
+
+    const byId = (id) => (id ? allSeries.find((s) => s.id === id) : null);
+    const panelSeries = !isOwner
+        ? null
+        : byId(openId) || (docked && !panelClosed ? byId(firstId) || (firstId && allSeries[0]) : null) || null;
 
     const handleCopyLink = async () => {
         try {
@@ -336,7 +454,7 @@ export default function SeriesList({ userId, readOnly = false }) {
                 setFilter('query', '');
             }
             if (filters.status && matching.status !== filters.status) {
-                setFilter('status', '');
+                changeStatusFilter('');
             }
         }
         
@@ -364,17 +482,21 @@ export default function SeriesList({ userId, readOnly = false }) {
 
         let newList = [...currentList];
 
-        if (count > currentList.length) {
+        const nextId = nextPosition(seriesData);
+        if (count === currentList.length + 1 && nextId) {
+            // "+": the same episode the card and the panel show as next
+            newList.push(nextId);
+        } else if (count > currentList.length) {
             const episodesToAdd = count - currentList.length;
-            let nextId = 1;
+            let id = 1;
             let added = 0;
             
-            while (added < episodesToAdd && nextId <= seriesData.totalEpisodes) {
-                if (!newList.includes(nextId)) {
-                    newList.push(nextId);
+            while (added < episodesToAdd && id <= seriesData.totalEpisodes) {
+                if (!newList.includes(id)) {
+                    newList.push(id);
                     added++;
                 }
-                nextId++;
+                id++;
             }
         } else {
             const episodesToRemove = currentList.length - count;
@@ -401,7 +523,7 @@ export default function SeriesList({ userId, readOnly = false }) {
                 seriesId: seriesData.seriesId || userSeriesId,
                 seriesTitle: seriesData.title,
                 imageUrl: seriesData.imageUrl,
-                episodeNumber: count,
+                episodeNumber: newList[newList.length - 1],
                 tvmazeId: seriesData.tvmazeId,
                 totalEpisodes: seriesData.totalEpisodes,
                 watchedEpisodes: count
@@ -418,10 +540,13 @@ export default function SeriesList({ userId, readOnly = false }) {
         }
     };
 
-    if (loading) return <LoadingSpinner />;
+    // My Collection brings its own page padding (the panel needs the full height); the profile page has it already
+    const padded = (node) => (readOnly ? node : <div className={PAGE_PADDING}>{node}</div>);
+
+    if (loading) return padded(<LoadingSpinner />);
 
     if (error) {
-        return (
+        return padded(
             <AlertBanner
                 tone="danger"
                 icon={FiAlertTriangle}
@@ -432,7 +557,7 @@ export default function SeriesList({ userId, readOnly = false }) {
     }
 
     if (isEmptyCollection) {
-        return (
+        return padded(
             <EmptyState
                 icon={FiLayers}
                 title={isOwner ? 'Your collection is empty' : 'Nothing tracked yet'}
@@ -458,7 +583,50 @@ export default function SeriesList({ userId, readOnly = false }) {
         );
     }
 
-    return (
+    // Props shared by the Poster card, the Wide card and the List row
+    const itemProps = (item) => ({
+        series: item,
+        isOwner,
+        isHighlighted: highlightedSeriesId === item.id,
+        isSelected: panelSeries?.id === item.id,
+        onStatusChange: handleStatusChange,
+        onRatingChange: handleRatingChange,
+        onWatchedEpisodesChange: handleWatchedEpisodesChange,
+        onOpenTracker: (seriesData) => openPanel(seriesData.id),
+        onEdit: (seriesData) => setEditingSeries(seriesData),
+        onDelete: handleDelete
+    });
+
+    let collectionView = null;
+    if (processedSeries.length > 0 && cardLayout === 'list') {
+        collectionView = (
+            <SeriesListContainer>
+                {processedSeries.map((item) => <SeriesListRow key={item.id} {...itemProps(item)} />)}
+            </SeriesListContainer>
+        );
+    } else if (processedSeries.length > 0 && cardLayout === 'wide') {
+        collectionView = (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-5">
+                {processedSeries.map((item) => (
+                    <SeriesCard
+                        key={item.id}
+                        {...itemProps(item)}
+                        cardLayout="wide"
+                        isOpenStatusMenu={openStatusMenuId === item.id}
+                        onToggleStatusMenu={(id) => setOpenStatusMenuId(id)}
+                    />
+                ))}
+            </div>
+        );
+    } else if (processedSeries.length > 0) {
+        collectionView = (
+            <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-6">
+                {processedSeries.map((item) => <SeriesPosterCard key={item.id} {...itemProps(item)} />)}
+            </div>
+        );
+    }
+
+    const content = (
         <div className="space-y-6">
             {/* Action Banner for Missing TVMaze/IMDb IDs */}
             {isOwner && (
@@ -486,92 +654,62 @@ export default function SeriesList({ userId, readOnly = false }) {
                 />
             )}
 
-            {/* Recently Watched Shelf */}
-            <RecentlyWatched 
-                userId={userId} 
-                isOwner={isOwner} 
-                allSeries={allSeries} 
-                onOpenTracker={(seriesData) => setTrackingSeries(seriesData)} 
-                onJumpToSeries={handleJumpToSeries} 
-                onWatchedEpisodesChange={handleWatchedEpisodesChange}
-            />
+            {!readOnly && (
+                <div className="flex items-center justify-between gap-3">
+                    <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                        {filters.status ? STATUS_CONFIG[filters.status].label : 'My Collection'}
+                    </h1>
+                    <div className="flex items-center gap-2">
+                        <LayoutSwitcher cardLayout={cardLayout} setCardLayout={changeLayout} layouts={LAYOUTS} iconOnly />
+                        <IconButton
+                            icon={copied ? FiCheck : FiShare2}
+                            label={copied ? 'Link copied' : 'Copy link to this collection'}
+                            variant="secondary"
+                            onClick={handleCopyLink}
+                        />
+                    </div>
+                </div>
+            )}
 
-            {/* Top Control Bar */}
-            <div className="flex flex-col lg:flex-row gap-3 justify-between items-stretch lg:items-center">
-                
-                {/* Reusable Search Field */}
+            {isOwner && !filters.status && !filters.query && (
+                <ContinueWatching
+                    userId={userId}
+                    recent={recent}
+                    selectedId={panelSeries?.id}
+                    onOpen={openPanel}
+                    onMarkNext={(s) => handleWatchedEpisodesChange(s.id, (s.watchedEpisodes || 0) + 1, s)}
+                />
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
                 <SearchInput
                     value={filters.query}
                     onChange={(e) => setFilter('query', e.target.value)}
                     onClear={() => setFilter('query', '')}
-                    placeholder={isOwner ? "Search by title..." : "Search this collection..."}
-                    className="lg:max-w-md"
+                    placeholder={isOwner ? "Search by title" : "Search this collection"}
                 />
-
-                {/* Action Controls & Layout Switcher */}
-                <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center justify-end">
-                    
-                    {/* Reusable Layout Switcher */}
-                    <LayoutSwitcher
-                        cardLayout={cardLayout}
-                        setCardLayout={setCardLayout}
-                    />
-
-                    {/* On the profile page the header already has "Share profile" */}
-                    {!readOnly && (
-                        <>
-                            <Button icon={copied ? FiCheck : FiShare2} onClick={handleCopyLink}>
-                                {copied ? 'Copied' : 'Share'}
-                            </Button>
-
-                            <Button
-                                icon={FiShuffle}
-                                href="/roulette"
-                                title="Pick something to watch at random"
-                            >
-                                <span className="hidden sm:inline">Roulette</span>
-                            </Button>
-                        </>
+                <div className="flex flex-wrap gap-2 items-center">
+                    {/* On the profile page there is no heading row above */}
+                    {readOnly && (
+                        <LayoutSwitcher cardLayout={cardLayout} setCardLayout={changeLayout} layouts={LAYOUTS} iconOnly />
                     )}
-
                     <SortMenu options={SORT_OPTIONS} value={filterState.sort} onChange={filterState.setSort} />
-
                     <SeriesFilterDrawer state={filterState} />
                 </div>
             </div>
 
+            {/* The sidebar has the statuses; phones and other people's profiles get tabs */}
             <StatusTabs
                 value={filters.status}
-                onChange={(value) => setFilter('status', value)}
+                onChange={changeStatusFilter}
                 counts={filterState.statusCounts}
+                className={readOnly ? '' : 'md:hidden'}
             />
 
             <ActiveFiltersBar state={filterState} />
 
-            {/* Series Cards Grid with SeriesCard */}
-            <div className={
-                cardLayout === 'vertical'
-                    ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5"
-                    : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5"
-            }>
-                {processedSeries.map((item) => (
-                    <SeriesCard
-                        key={item.id}
-                        series={item}
-                        cardLayout={cardLayout}
-                        isOwner={isOwner}
-                        isHighlighted={highlightedSeriesId === item.id}
-                        isOpenStatusMenu={openStatusMenuId === item.id}
-                        onToggleStatusMenu={(id) => setOpenStatusMenuId(id)}
-                        onStatusChange={handleStatusChange}
-                        onRatingChange={handleRatingChange}
-                        onWatchedEpisodesChange={handleWatchedEpisodesChange}
-                        onOpenTracker={(seriesData) => setTrackingSeries(seriesData)}
-                        onEdit={(seriesData) => setEditingSeries(seriesData)}
-                        onDelete={handleDelete}
-                    />
-                ))}
-            </div>
+            {/* Collection: Poster grid, Wide cards or List rows */}
+            {collectionView}
 
             {/* Empty Search/Filter State */}
             {processedSeries.length === 0 && (
@@ -579,7 +717,7 @@ export default function SeriesList({ userId, readOnly = false }) {
                     icon={FiFilter}
                     title="No series match these filters"
                     description="Try a different search term or clear some filters."
-                    action={<Button onClick={filterState.resetAll}>Reset filters</Button>}
+                    action={<Button onClick={resetFilters}>Reset filters</Button>}
                 />
             )}
 
@@ -602,13 +740,31 @@ export default function SeriesList({ userId, readOnly = false }) {
                 />
             )}
 
-            {trackingSeries && (
-                <EpisodesModal 
-                    series={trackingSeries} 
-                    isOpen={!!trackingSeries} 
-                    onClose={() => setTrackingSeries(null)} 
-                    userId={userId} 
-                    isOwner={isOwner} 
+        </div>
+    );
+
+    if (readOnly) return content;
+
+    return (
+        <div className="flex">
+            <div className={`flex-1 min-w-0 ${PAGE_PADDING}`}>
+                <div className="max-w-[1500px] mx-auto">{content}</div>
+            </div>
+            {panelSeries && (
+                <SeriesPanel
+                    key={panelSeries.id}
+                    series={panelSeries}
+                    docked={docked}
+                    onClose={closePanel}
+                    onStatusChange={handleStatusChange}
+                    onRatingChange={handleRatingChange}
+                    onWatchedEpisodesChange={handleWatchedEpisodesChange}
+                    onShowInCollection={(id) => {
+                        if (!docked) closePanel();
+                        handleJumpToSeries(id);
+                    }}
+                    onEdit={setEditingSeries}
+                    onDelete={handleDelete}
                 />
             )}
         </div>

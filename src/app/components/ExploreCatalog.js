@@ -17,6 +17,7 @@ import Button from './ui/Button';
 import DiscoverCard from './series/DiscoverCard';
 import ExploreToolbar from './explore/ExploreToolbar';
 import ExploreOnlineResults from './explore/ExploreOnlineResults';
+import { countEpisodes } from '../services/episodeRules';
 
 export default function ExploreCatalog() {
     const { user } = useAuth();
@@ -187,8 +188,10 @@ export default function ExploreCatalog() {
                 const epRes = await fetch(`https://api.tvmaze.com/shows/${show.id}/episodes`);
                 if (epRes.ok) {
                     const epData = await epRes.json();
-                    totalEps = epData.length;
-                    seasonsCount = epData.length > 0 ? Math.max(...epData.map(e => e.season || 1)) : 1;
+                    // Same rule as the background sync: announced episodes and a not-yet-started season don't count
+                    const counted = countEpisodes(epData, { ended: show.status === 'Ended' });
+                    totalEps = counted.totalEpisodes;
+                    seasonsCount = counted.seasons || 1;
                 }
             } catch (epErr) {
                 console.warn('Could not fetch episode count from TVMaze:', epErr);
@@ -317,8 +320,8 @@ export default function ExploreCatalog() {
                             )}
                             <div className={
                                 cardLayout === 'vertical'
-                                    ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5"
-                                    : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5"
+                                    ? "grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-4 gap-y-7"
+                                    : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-x-4 gap-y-7"
                             }>
                                 {filteredCatalog.map((item) => (
                                     <DiscoverCard

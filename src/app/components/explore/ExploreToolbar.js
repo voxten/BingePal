@@ -31,7 +31,7 @@ export default function ExploreToolbar({
                 className="lg:max-w-xl"
             />
 
-            <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center justify-end">
+            <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center lg:justify-end">
                 <Button
                     icon={FiGlobe}
                     pressed={searchOnlineEnabled}
@@ -50,7 +50,7 @@ export default function ExploreToolbar({
                     value={sortBy}
                     onChange={(e) => onSortChange(e.target.value)}
                     aria-label="Sort catalog"
-                    className="w-44"
+                    className="flex-1 min-w-44 sm:flex-none"
                 >
                     <option value="title">Title (A-Z)</option>
                     <option value="episodes">Most episodes</option>

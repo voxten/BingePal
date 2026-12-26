@@ -20,7 +20,7 @@ export function StatCard({ label, value, unit, sub, icon: Icon, children, classN
         <Card padding="sm" className={`flex flex-col gap-3 ${className}`}>
             <div className="flex items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
                 <span className="text-xs font-medium">{label}</span>
-                {Icon && <Icon className="w-4 h-4 text-slate-400 dark:text-slate-500" />}
+                {Icon && <Icon className="w-4 h-4 text-slate-500 dark:text-slate-400" />}
             </div>
             <div>
                 <div className="flex items-baseline gap-1.5">

@@ -30,7 +30,7 @@ export default function TierAvatar({ photoURL, name, label, tier, level, size = 
                     <div aria-hidden className={`absolute inset-0 ${tier.ring} ${tier.animated ? 'animate-spin-slow' : ''}`} />
                 )}
 
-                <div className={`relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 ${tier ? `${s.gap} ring-white dark:ring-slate-900` : ''}`}>
+                <div className={`relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-slate-300 text-slate-900 dark:bg-slate-700 dark:text-slate-100 ${tier ? `${s.gap} ring-white dark:ring-slate-900` : ''}`}>
                     {photoURL ? (
                         <img src={photoURL} alt={name || ''} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                     ) : label != null ? (

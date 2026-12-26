@@ -8,6 +8,7 @@ import Modal from './ui/Modal';
 import Button from './ui/Button';
 import Poster from './ui/Poster';
 import { Field, Input } from './ui/Field';
+import { countEpisodes } from '../services/episodeRules';
 
 const AddSeriesModal = ({ isOpen, onClose, userId }) => {
     const [imdbInput, setImdbInput] = useState('');
@@ -62,12 +63,10 @@ const AddSeriesModal = ({ isOpen, onClose, userId }) => {
 
             if (episodesResponse.ok) {
                 const episodes = await episodesResponse.json();
-                totalEpisodes = episodes.length;
-
-                const seasonNumbers = episodes.map(ep => ep.season).filter(Boolean);
-                if (seasonNumbers.length > 0) {
-                    seasonsCount = Math.max(...seasonNumbers);
-                }
+                // Same rule as the background sync: announced episodes and a not-yet-started season don't count
+                const counted = countEpisodes(episodes, { ended: showData.status === 'Ended' });
+                totalEpisodes = counted.totalEpisodes;
+                if (counted.seasons > 0) seasonsCount = counted.seasons;
             }
 
             // Autofill the modal input state elements

@@ -1,5 +1,8 @@
 import { db } from '../firebase';
 import { doc, updateDoc } from 'firebase/firestore';
+import { countEpisodes, COUNT_RULE } from './episodeRules';
+
+export { countEpisodes };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Running shows are re-checked daily, ended shows weekly (they rarely change).
@@ -7,22 +10,12 @@ const CHECK_INTERVAL_RUNNING = DAY_MS;
 const CHECK_INTERVAL_ENDED = 7 * DAY_MS;
 
 /**
- * Counts episodes and seasons from a TVMaze episode list.
- */
-export function countEpisodes(episodes) {
-    const list = Array.isArray(episodes) ? episodes : [];
-    const seasonNumbers = list.map(ep => Number(ep.season)).filter(Boolean);
-    return {
-        totalEpisodes: list.length,
-        seasons: seasonNumbers.length > 0 ? Math.max(...seasonNumbers) : 0
-    };
-}
-
-/**
- * True when the catalog entry hasn't been checked against TVMaze recently.
+ * True when the catalog entry hasn't been checked against TVMaze recently,
+ * or was counted with an older rule.
  */
 export function needsEpisodeCheck(catalogData) {
     if (!catalogData?.tvmazeId) return false;
+    if (Number(catalogData.countRule) !== COUNT_RULE) return true;
     const lastCheck = Number(catalogData.episodesCheckedAt) || 0;
     const interval = catalogData.showStatus === 'Ended' ? CHECK_INTERVAL_ENDED : CHECK_INTERVAL_RUNNING;
     return Date.now() - lastCheck > interval;
@@ -36,7 +29,12 @@ export function needsEpisodeCheck(catalogData) {
 export async function saveEpisodeCount({ seriesId, userSeriesId, current = {}, fresh }) {
     if (!fresh || !(fresh.totalEpisodes > 0)) return false;
 
-    const updates = { episodesCheckedAt: Date.now() };
+    const updates = {
+        episodesCheckedAt: Date.now(),
+        countRule: COUNT_RULE,
+        seasonEpisodes: Array.isArray(fresh.seasonEpisodes) ? fresh.seasonEpisodes : [],
+        nextSeason: fresh.nextSeason || null
+    };
     const changed = fresh.totalEpisodes !== Number(current.totalEpisodes);
     if (changed) updates.totalEpisodes = fresh.totalEpisodes;
     if (fresh.seasons > 0 && fresh.seasons !== Number(current.seasons)) updates.seasons = fresh.seasons;
@@ -66,9 +64,10 @@ export async function refreshEpisodeCount({ seriesId, userSeriesId, tvmazeId, cu
         const res = await fetch(`https://api.tvmaze.com/shows/${tvmazeId}?embed=episodes`);
         if (!res.ok) return null;
         const show = await res.json();
+        const showStatus = show?.status || '';
         const fresh = {
-            ...countEpisodes(show?._embedded?.episodes),
-            showStatus: show?.status || ''
+            ...countEpisodes(show?._embedded?.episodes, { ended: showStatus === 'Ended' }),
+            showStatus
         };
         const changed = await saveEpisodeCount({ seriesId, userSeriesId, current, fresh });
         return { ...fresh, changed };

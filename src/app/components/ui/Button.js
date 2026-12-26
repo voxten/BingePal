@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { FiLoader } from 'react-icons/fi';
 
 const VARIANTS = {
-    primary: 'bg-accent-600 text-white hover:bg-accent-500 dark:bg-accent-500 dark:hover:bg-accent-400 border border-transparent',
+    primary: 'bg-accent-600 text-white hover:bg-accent-700 dark:bg-accent-400 dark:text-accent-950 dark:hover:bg-accent-300 border border-transparent font-semibold',
     secondary: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:border-slate-700',
     ghost: 'text-slate-600 border border-transparent hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100',
     danger: 'text-rose-600 border border-transparent hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10',
