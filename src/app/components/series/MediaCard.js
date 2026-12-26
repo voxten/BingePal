@@ -28,6 +28,7 @@ export default function MediaCard({
     posterLabel,
     onTitleClick,
     highlighted = false,
+    selected = false,
     className = '',
     children,
 }) {
@@ -39,7 +40,7 @@ export default function MediaCard({
             className={`group relative flex flex-col bg-white dark:bg-slate-900 border rounded-2xl transition-all duration-200 ${
                 highlighted
                     ? 'border-accent-500 ring-4 ring-accent-500/25 scale-[1.02] z-20'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm'
+                    : selected ? 'border-accent-600 dark:border-accent-400 ring-1 ring-accent-600 dark:ring-accent-400' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm'
             } ${className}`}
         >
             <div className={`relative overflow-hidden bg-slate-200 dark:bg-slate-800 ${children ? 'rounded-t-2xl' : 'rounded-2xl'} ${ASPECTS[aspect] || ASPECTS.poster}`}>

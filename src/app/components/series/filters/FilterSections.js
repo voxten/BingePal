@@ -3,7 +3,7 @@
 import ChoiceChips from '../../ui/ChoiceChips';
 import StarRangePicker from './StarRangePicker';
 import RangeInput from './RangeInput';
-import { PROGRESS_OPTIONS } from '../../../hooks/useSeriesFilters';
+import { PROGRESS_OPTIONS, SHOW_OPTIONS } from '../../../hooks/useSeriesFilters';
 
 function Section({ title, onClear, children }) {
     return (
@@ -25,7 +25,7 @@ function Section({ title, onClear, children }) {
     );
 }
 
-/** Progress, rating, seasons and watched episodes, stacked. `state` comes from useSeriesFilters. */
+/** Progress, show status, rating, seasons and watched episodes, stacked. `state` comes from useSeriesFilters. */
 export default function FilterSections({ state, className = 'space-y-6' }) {
     const { filters, set, bounds } = state;
 
@@ -33,6 +33,10 @@ export default function FilterSections({ state, className = 'space-y-6' }) {
         <div className={className}>
             <Section title="Progress" onClear={filters.progress ? () => set('progress', '') : null}>
                 <ChoiceChips options={PROGRESS_OPTIONS} value={filters.progress} onChange={(v) => set('progress', v)} />
+            </Section>
+
+            <Section title="Show" onClear={filters.show ? () => set('show', '') : null}>
+                <ChoiceChips options={SHOW_OPTIONS} value={filters.show} onChange={(v) => set('show', v)} />
             </Section>
 
             <Section title="Your rating" onClear={filters.rating ? () => set('rating', null) : null}>

@@ -10,6 +10,7 @@ import Poster from './ui/Poster';
 import RatingStars from './ui/RatingStars';
 import { STATUS_OPTIONS } from './ui/StatusBadge';
 import { Field, Input, Select } from './ui/Field';
+import { countEpisodes } from '../services/episodeRules';
 
 const EditSeriesModal = ({ series, onClose }) => {
     const [imdbInput, setImdbInput] = useState('');
@@ -87,12 +88,10 @@ const EditSeriesModal = ({ series, onClose }) => {
 
             if (episodesResponse.ok) {
                 const episodes = await episodesResponse.json();
-                totalEpisodes = episodes.length;
-
-                const seasonNumbers = episodes.map(ep => ep.season).filter(Boolean);
-                if (seasonNumbers.length > 0) {
-                    seasonsCount = Math.max(...seasonNumbers);
-                }
+                // Same rule as the background sync: announced episodes and a not-yet-started season don't count
+                const counted = countEpisodes(episodes, { ended: showData.status === 'Ended' });
+                totalEpisodes = counted.totalEpisodes;
+                if (counted.seasons > 0) seasonsCount = counted.seasons;
             }
 
             setFormData(prev => {

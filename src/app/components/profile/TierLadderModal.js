@@ -59,7 +59,7 @@ export default function TierLadderModal({ isOpen, onClose, levelInfo }) {
                                 />
                                 <div className="min-w-0">
                                     <div className={`flex items-center justify-center gap-1 text-xs font-medium ${
-                                        isLocked ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'
+                                        isLocked ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'
                                     }`}>
                                         {isLocked && <FiLock className="w-3 h-3 shrink-0" />}
                                         <span className="truncate">{t.name}</span>

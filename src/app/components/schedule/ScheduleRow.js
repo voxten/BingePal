@@ -4,13 +4,7 @@ import { FiChevronRight } from 'react-icons/fi';
 import Poster from '../ui/Poster';
 import Badge from '../ui/Badge';
 import StreamingBadge from '../ui/StreamingBadge';
-
-const parseAirdate = (airdate) => {
-    if (!airdate) return null;
-    const [y, m, d] = airdate.split('-').map(Number);
-    if (!y || !m || !d) return null;
-    return new Date(y, m - 1, d);
-};
+import { formatEpisodeCode, parseAirDate } from '../../services/episodeRules';
 
 const countdownLabel = (days) => {
     if (days === 0) return 'Today';
@@ -20,13 +14,13 @@ const countdownLabel = (days) => {
 
 export default function ScheduleRow({ item, onOpen, showCountdown = true }) {
     const ep = item.nextEpisode;
-    const date = parseAirdate(ep.airdate);
+    const date = parseAirDate(ep.airdate);
     const days = ep.countdown?.days;
     const isSoon = days !== null && days <= 1;
 
-    const weekday = date ? date.toLocaleDateString(undefined, { weekday: 'short' }) : '';
-    const dayMonth = date ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ep.airdate;
-    const episodeTag = `S${String(ep.season).padStart(2, '0')}E${String(ep.number).padStart(2, '0')}`;
+    const weekday = date ? date.toLocaleDateString('en-GB', { weekday: 'short' }) : '';
+    const dayMonth = date ? date.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' }) : ep.airdate;
+    const episodeTag = formatEpisodeCode(ep);
 
     const countdown = showCountdown && days !== null && (
         <Badge tone={isSoon ? 'accent' : 'neutral'}>{countdownLabel(days)}</Badge>

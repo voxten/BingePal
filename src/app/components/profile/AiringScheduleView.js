@@ -3,11 +3,11 @@
 import { useState, useEffect } from 'react';
 import { FiCalendar } from 'react-icons/fi';
 import { getUpcomingSchedule, groupByAirWindow } from '../../services/airingScheduleService';
-import StreamingBadge from '../ui/StreamingBadge';
+import Poster from '../ui/Poster';
+import ScheduleCalendar from '../schedule/ScheduleCalendar';
 import Card from '../ui/Card';
 import SectionHeader from '../ui/SectionHeader';
 import EmptyState from '../ui/EmptyState';
-import MediaCard from '../series/MediaCard';
 import ScheduleRow from '../schedule/ScheduleRow';
 
 function ScheduleSkeleton() {
@@ -86,7 +86,11 @@ export default function AiringScheduleView({ allSeries = [], filterStatus = 'all
                     No confirmed air dates yet for these series.
                 </Card>
             ) : (
-                upcomingGroups.map(group => (
+                <>
+                {/* A month needs room: from tablets up the calendar, on phones the same episodes as a list */}
+                <ScheduleCalendar items={filteredUpcoming} onOpen={openTracker} className="hidden md:block" />
+                <div className="md:hidden space-y-8">
+                {upcomingGroups.map(group => (
                     <section key={group.key} className="space-y-3">
                         <SectionHeader title={group.label} count={group.items.length} />
                         <Card padding="none" className="overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
@@ -100,7 +104,9 @@ export default function AiringScheduleView({ allSeries = [], filterStatus = 'all
                             ))}
                         </Card>
                     </section>
-                ))
+                ))}
+                </div>
+                </>
             )}
 
             {filteredOngoing.length > 0 && (
@@ -110,17 +116,19 @@ export default function AiringScheduleView({ allSeries = [], filterStatus = 'all
                         count={filteredOngoing.length}
                         description="Still running, but the next episode hasn't been dated yet."
                     />
-                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 gap-3">
+                    <div className="grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(110px,1fr))] gap-x-3 gap-y-5">
                         {filteredOngoing.map(item => (
-                            <MediaCard
-                                key={item.seriesId}
-                                size="sm"
-                                imageUrl={item.imageUrl}
-                                title={item.title}
-                                topLeft={<StreamingBadge providerName={item.network} />}
-                                onPosterClick={() => openTracker(item)}
-                                posterLabel={`Open ${item.title} episodes`}
-                            />
+                            <button
+                                key={item.userSeriesId || item.seriesId}
+                                type="button"
+                                onClick={() => openTracker(item)}
+                                aria-label={`Open episodes of ${item.title}`}
+                                className="block min-w-0 text-left cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+                            >
+                                <Poster src={item.imageUrl} alt="" className="w-full aspect-[2/3] rounded-lg" />
+                                <span className="mt-1.5 block text-xs leading-snug font-medium text-slate-900 dark:text-white line-clamp-2">{item.title}</span>
+                                {item.network && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{item.network}</span>}
+                            </button>
                         ))}
                     </div>
                 </section>

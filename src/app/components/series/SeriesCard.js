@@ -8,9 +8,9 @@ import {
     FiTrash2,
     FiEdit2,
     FiMinus,
-    FiPlus
+    FiPlus,
+    FiCalendar
 } from 'react-icons/fi';
-import { useState, useEffect } from 'react';
 import StatusBadge, { STATUS_CONFIG } from '../ui/StatusBadge';
 import ProgressBar from '../ui/ProgressBar';
 import RatingStars from '../ui/RatingStars';
@@ -18,7 +18,8 @@ import StreamingBadge from '../ui/StreamingBadge';
 import Badge from '../ui/Badge';
 import { IconButton } from '../ui/Button';
 import MediaCard from './MediaCard';
-import { fetchTVMazeShowDetails } from '../../services/bingeStatsService';
+import { formatNextSeason } from '../../services/episodeRules';
+import useStreamingProvider from '../../hooks/useStreamingProvider';
 
 const STEPPER_BUTTON = 'w-7 h-7 flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer';
 
@@ -27,6 +28,7 @@ export default function SeriesCard({
     cardLayout = 'vertical',
     isOwner = false,
     isHighlighted = false,
+    isSelected = false,
     isOpenStatusMenu = false,
     onToggleStatusMenu,
     onStatusChange,
@@ -42,22 +44,7 @@ export default function SeriesCard({
     const watchedEps = data.watchedEpisodes || 0;
     const seasons = data.seasons || 1;
 
-    const [providerName, setProviderName] = useState(() => {
-        return data.webChannel?.name || data.network?.name || data.streamingService || data.network || data.webChannel || null;
-    });
-
-    useEffect(() => {
-        if (providerName || !data.tvmazeId) return;
-        let isMounted = true;
-        fetchTVMazeShowDetails(data.tvmazeId).then(details => {
-            if (!isMounted || !details) return;
-            const prov = details.webChannel?.name || details.network?.name;
-            if (prov) {
-                setProviderName(prov);
-            }
-        });
-        return () => { isMounted = false; };
-    }, [data.tvmazeId, providerName]);
+    const providerName = useStreamingProvider(data);
 
     const statusMeta = STATUS_CONFIG[data.status] || STATUS_CONFIG['plan-to-watch'];
 
@@ -68,6 +55,7 @@ export default function SeriesCard({
             title={data.title}
             aspect={cardLayout === 'vertical' ? 'poster' : 'wide'}
             highlighted={isHighlighted}
+            selected={isSelected}
             topLeft={<StatusBadge status={data.status} />}
             topRight={
                 <>
@@ -91,6 +79,14 @@ export default function SeriesCard({
                 watchedEpisodes={watchedEps}
                 totalEpisodes={totalEps}
             />
+
+            {data.nextSeason?.number && (
+                <div className="-mt-1 flex">
+                    <Badge tone="accent" icon={FiCalendar} title={`Season ${data.nextSeason.number} announced`}>
+                        {formatNextSeason(data.nextSeason)}
+                    </Badge>
+                </div>
+            )}
 
             {isOwner ? (
                 <>
@@ -192,7 +188,7 @@ export default function SeriesCard({
                         <div className="flex items-center gap-0.5">
                             <IconButton
                                 icon={FiList}
-                                label="Episode tracker"
+                                label="Episodes"
                                 size="sm"
                                 onClick={() => onOpenTracker && onOpenTracker({ id: seriesId, ...data })}
                             />

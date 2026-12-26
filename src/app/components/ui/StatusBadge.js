@@ -22,8 +22,8 @@ export const STATUS_CONFIG = {
         label: 'Watching',
         icon: FiPlay,
         tone: 'accent',
-        dot: 'bg-accent-500',
-        bar: 'bg-accent-500',
+        dot: 'bg-accent-500 dark:bg-accent-400',
+        bar: 'bg-accent-500 dark:bg-accent-400',
     },
     'completed': {
         label: 'Completed',
@@ -43,7 +43,7 @@ export const STATUS_CONFIG = {
         label: 'Dropped',
         icon: FiXCircle,
         tone: 'danger',
-        dot: 'bg-rose-500',
+        dot: 'bg-rose-700',
         bar: 'bg-rose-500',
     }
 };

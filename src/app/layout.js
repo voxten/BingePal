@@ -1,21 +1,15 @@
 import './globals.css';
-import { Archivo, Geist, Geist_Mono } from 'next/font/google';
+import { Geist_Mono, Hanken_Grotesk } from 'next/font/google';
 import { AuthProvider } from './context/AuthContext';
 
-const geistSans = Geist({
-    variable: '--font-geist-sans',
+const hanken = Hanken_Grotesk({
+    variable: '--font-hanken',
     subsets: ['latin'],
 });
 
 const geistMono = Geist_Mono({
     variable: '--font-geist-mono',
     subsets: ['latin'],
-});
-
-const archivo = Archivo({
-    variable: '--font-archivo',
-    subsets: ['latin'],
-    axes: ['wdth'],
 });
 
 export const metadata = {
@@ -30,7 +24,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t===
 export default function RootLayout({ children }) {
     return (
         // suppressHydrationWarning: the script above adds the 'dark' class on purpose
-        <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${archivo.variable}`} suppressHydrationWarning>
+        <html lang="en" className={`${hanken.variable} ${geistMono.variable}`} suppressHydrationWarning>
         <head>
             <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         </head>

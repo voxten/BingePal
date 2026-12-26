@@ -1,12 +1,11 @@
 import '../src/app/globals.css';
 import { withThemeByClassName } from '@storybook/addon-themes';
-import { Archivo, Geist, Geist_Mono } from 'next/font/google';
+import { Geist_Mono, Hanken_Grotesk } from 'next/font/google';
 
-const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
+const hanken = Hanken_Grotesk({ variable: '--font-hanken', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
-const archivo = Archivo({ variable: '--font-archivo', subsets: ['latin'], axes: ['wdth'] });
 
-const fontVariables = `${geistSans.variable} ${geistMono.variable} ${archivo.variable}`;
+const fontVariables = `${hanken.variable} ${geistMono.variable}`;
 
 /** @type { import('@storybook/nextjs-vite').Preview } */
 const preview = {

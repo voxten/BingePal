@@ -16,7 +16,7 @@ export default function RangeInput({ value, onChange, unit, label, bounds, size 
 
     const field = (key, placeholder) => (
         <label className="flex-1 flex items-center gap-1.5 min-w-0 px-3 cursor-text">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500 select-none">{key}</span>
+            <span className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 select-none">{key}</span>
             <input
                 inputMode="numeric"
                 value={value[key]}
@@ -41,7 +41,7 @@ export default function RangeInput({ value, onChange, unit, label, bounds, size 
                 {field('min', bounds ? String(bounds.min) : '0')}
                 <span className="self-stretch w-px bg-slate-200 dark:bg-slate-800" aria-hidden />
                 {field('max', bounds ? String(bounds.max) : '∞')}
-                {unit && <span className="pr-2 text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap">{unit}</span>}
+                {unit && <span className="pr-2 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{unit}</span>}
                 {isRangeSet(value) && (
                     <button
                         type="button"

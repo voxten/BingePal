@@ -3,42 +3,64 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #ffffff;
+  --foreground: #10292c;
+  color-scheme: light;
 }
 
 .dark {
-  --background: #020617;
-  --foreground: #f1f5f9;
+  --background: #12282c;
+  --foreground: #eef5f3;
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-/* Brand accent (Tailwind indigo). Use it sparingly: primary actions, progress, the active tab, focus. */
+/*
+ * Palette. The components use Tailwind's "slate" classes for every neutral, so redefining the
+ * scale here recolours the whole app: petrol greens instead of blue-grey.
+ * Dark theme: page = --background, sidebar and panel = 950, cards = 900, borders and fills = 800.
+ */
 @theme {
-  --color-accent-50: oklch(96.2% 0.018 272.314);
-  --color-accent-100: oklch(93% 0.034 272.788);
-  --color-accent-200: oklch(87% 0.065 274.039);
-  --color-accent-300: oklch(78.5% 0.115 274.713);
-  --color-accent-400: oklch(67.3% 0.182 276.935);
-  --color-accent-500: oklch(58.5% 0.233 277.117);
-  --color-accent-600: oklch(51.1% 0.262 276.966);
-  --color-accent-700: oklch(45.7% 0.24 277.023);
-  --color-accent-800: oklch(39.8% 0.195 277.366);
-  --color-accent-900: oklch(35.9% 0.144 278.697);
-  --color-accent-950: oklch(25.7% 0.09 281.288);
+  --color-slate-50: #f1f7f6;
+  --color-slate-100: #e6f0ee;
+  --color-slate-200: #d3e2df;
+  --color-slate-300: #b9cecb;
+  --color-slate-400: #9fbab8;
+  --color-slate-500: #4e6a6b;
+  --color-slate-600: #3f5a5c;
+  --color-slate-700: #31535a;
+  --color-slate-800: #23444a;
+  --color-slate-900: #18343a;
+  --color-slate-950: #0c1d20;
+
+  /* Brand accent (salmon). Solid fills: 600 with white text in light, 400 with 950 text in dark. */
+  --color-accent-50: #fff2ef;
+  --color-accent-100: #ffe3dd;
+  --color-accent-200: #ffcabf;
+  --color-accent-300: #ffb5a4;
+  --color-accent-400: #ff9f8a;
+  --color-accent-500: #ec7257;
+  --color-accent-600: #b63f28;
+  --color-accent-700: #99331f;
+  --color-accent-800: #7a2b1c;
+  --color-accent-900: #5c2318;
+  --color-accent-950: #2b0f08;
+
+  /* Slightly larger small text than Tailwind's 12/14px */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
 }
 
-/* Condensed display face for the wordmark and headings; body text stays in Geist */
+/* Headings and the wordmark: the body typeface, set a little tighter */
 @utility font-display {
-  font-family: var(--font-archivo), var(--font-geist-sans), ui-sans-serif, sans-serif;
-  font-stretch: 85%;
-  letter-spacing: -0.005em;
+  font-family: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.015em;
 }
 
 html {
@@ -52,7 +74,7 @@ body {
 }
 
 ::selection {
-  background-color: var(--color-accent-500);
+  background-color: var(--color-accent-600);
   color: #ffffff;
 }
 
@@ -126,15 +148,15 @@ body {
   background-color: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: var(--color-slate-300);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
+  background-color: var(--color-slate-400);
 }
 .dark ::-webkit-scrollbar-thumb {
-  background-color: #334155;
+  background-color: var(--color-slate-700);
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background-color: #475569;
+  background-color: var(--color-slate-500);
 }
